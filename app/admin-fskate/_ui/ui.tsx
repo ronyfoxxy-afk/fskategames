@@ -52,6 +52,7 @@ const P: Record<string, string> = {
   refresh: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   check: 'M5 12l5 5 9-10',
   ext: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  tag: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V4h9l8.6 8.6a2 2 0 0 1 0 2.8zM7.5 8.5h.01',
 }
 export function Ic({ n }: { n: keyof typeof P | string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]} /></svg>
