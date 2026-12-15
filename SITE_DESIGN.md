@@ -13,7 +13,7 @@
 - `components/fskate/fskate-home.css`: todo o CSS da home, isolado dentro de `.fsk`, então não afeta as outras páginas
 - `public/fskate/*.webp`: logo, recortes dos personagens e capas dos vídeos
 - `components/fskate/Cards.tsx`: cards de vídeo e de publicação
-- Páginas internas no mesmo padrão (dez/2026): `/videos`, `/tutoriais`, `/noticias`, `/categoria/*`, `/post/*`, `/busca`, `/coop`, `/sobre`, `/contato`, `/termos`, `/privacidade` e o widget `/widget/coop`
+- Páginas internas no mesmo padrão (dez/2026): `/videos`, `/tutoriais`, `/promocoes`, `/noticias`, `/categoria/*`, `/post/*`, `/busca`, `/coop`, `/sobre`, `/contato`, `/termos`, `/privacidade` e o widget `/widget/coop`
 - Painel `/admin-fskate` e `/admin-login`: `app/admin-fskate/admin.css` (classe `.adm`), mesmas cores, fontes e botões
 
 Refactor de 06/12/2026 (pedido do Matheus): admin, Co-op, vídeos e tutoriais foram refeitos neste padrão. Toda escrita no banco passa por rotas de servidor (`/api/admin/*`, `/api/coop`), nunca direto do navegador.
@@ -44,7 +44,7 @@ Minimalista, com fundo carvão neutro. O vermelho é só destaque. As imagens fi
 - Logo oficial: skatista neon em cima de um controle, recolorido em vermelho
 
 ## Estrutura (nesta ordem)
-1. Header fixo: logo, "FSKATE GAMES", nav (Sobre, Vídeos, Tutoriais, Notícias, eFootball, Co-op) e botão "Inscreva-se"
+1. Header fixo: logo, "FSKATE GAMES", nav (Sobre, Vídeos, Tutoriais, Promoções, Notícias, eFootball, Co-op) e botão "Inscreva-se"
 2. Hero em carrossel com 4 slides. Cada slide tem um círculo vermelho e um recorte PNG em cor original:
    - 01: FSKATE GAMES (avatar no skate)
    - 02: RE clássico em HD (Claire)
@@ -53,7 +53,7 @@ Minimalista, com fundo carvão neutro. O vermelho é só destaque. As imagens fi
 3. Sobre: logo e frase de apresentação, mais "✝ Jesus te ama!"
 4. Vídeos: 3 destaques automáticos do canal (recomendados escolhidos no admin primeiro, depois os mais novos) e o botão "Ver todos" (`/videos`)
 5. **FSKATE eFootball**: categoria integrada ao FSKATE GAMES, com link para o TikTok @fskategames. **Obrigatória e nunca remover.**
-6. Comunidade: botão LivePix e links para YouTube, TikTok (@fskategames), Twitch, Discord, Spotify e Downloads. **Sem WhatsApp no site** (pedido do Matheus em 06/12/2026, inclusive o botão flutuante)
+6. Comunidade: botão LivePix e links para YouTube, TikTok (@fskategames), Twitch, Discord, Spotify e Downloads. Sem botão flutuante de WhatsApp no site; única exceção aprovada pelo Matheus em 14/12/2026: link do **Grupo de Promoções Gamer no WhatsApp** (`https://chat.whatsapp.com/HnAF7ZhnXpo1JzDxIvlRs3`) dentro da página dedicada `/promocoes`.
 7. Rodapé
 
 ## Animações

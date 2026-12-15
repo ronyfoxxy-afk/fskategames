@@ -9,6 +9,7 @@ const NAV = [
   { href: '/admin-fskate/posts', label: 'Publicações', ic: 'posts' },
   { href: '/admin-fskate/posts/novo', label: 'Nova publicação', ic: 'plus' },
   { href: '/admin-fskate/videos', label: 'Vídeos do canal', ic: 'video' },
+  { href: '/admin-fskate/promocoes', label: 'Promoções', ic: 'tag' },
   { href: '/admin-fskate/coop', label: 'Fila Co-op', ic: 'coop' },
   { href: '/admin-fskate/youtube', label: 'Radar IA', ic: 'ai' },
 ]

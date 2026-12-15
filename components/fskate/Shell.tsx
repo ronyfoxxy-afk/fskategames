@@ -16,7 +16,7 @@ export const Play = () => (
 )
 
 /* eslint-disable @next/next/no-img-element */
-export type Page = 'home' | 'efootball' | 'videos' | 'tutoriais' | 'noticias' | 'coop' | 'outra'
+export type Page = 'home' | 'efootball' | 'videos' | 'tutoriais' | 'promocoes' | 'noticias' | 'coop' | 'outra'
 
 export default function Shell({ children, current }: { children: React.ReactNode; current: Page }) {
   const h = current === 'home' ? '' : '/'
@@ -31,6 +31,7 @@ export default function Shell({ children, current }: { children: React.ReactNode
             <Link href={`${h}#sobre`}>Sobre</Link>
             <Link href="/videos" aria-current={cur('videos')}>Vídeos</Link>
             <Link href="/tutoriais" aria-current={cur('tutoriais')}>Tutoriais</Link>
+            <Link href="/promocoes" aria-current={cur('promocoes')}>Promoções</Link>
             <Link href="/noticias" aria-current={cur('noticias')}>Notícias</Link>
             <Link href="/efootball" aria-current={cur('efootball')}>eFootball</Link>
             <Link href="/coop" aria-current={cur('coop')}>Co-op</Link>
@@ -44,6 +45,7 @@ export default function Shell({ children, current }: { children: React.ReactNode
         <nav aria-label="Rodapé">
           <Link href="/efootball">FSKATE eFootball</Link>
           <Link href="/tutoriais">Tutoriais</Link>
+          <Link href="/promocoes">Promoções</Link>
           <Link href="/noticias">Notícias</Link>
           <Link href="/busca">Buscar</Link>
           <Link href="/sobre">Sobre</Link>
