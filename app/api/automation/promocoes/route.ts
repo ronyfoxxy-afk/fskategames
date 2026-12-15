@@ -4,7 +4,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import {
+  calcularDescontoAuto,
+  extrairImagemDoLink,
   formatarMensagemWhatsApp,
+  formatarPrecoBRL,
   normalizarUrlPromocao,
   SITE_PROMOCOES_URL,
   WHATSAPP_PROMOCOES_URL,
@@ -30,8 +33,8 @@ type PromoPayload = {
   description?: string | null
   store?: string | null
   category?: string | null
-  price_original?: string | null
-  price_promo?: string
+  price_original?: string | number | null
+  price_promo?: string | number
   discount_label?: string | null
   coupon?: string | null
   affiliate_url?: string
@@ -40,25 +43,35 @@ type PromoPayload = {
   status?: 'published' | 'draft' | 'expired'
   expires_at?: string | null
   external_id?: string | null
-  // Aliases amigáveis em PT-BR para fluxos n8n
+  // Aliases amigáveis em PT-BR e formatos comuns de APIs de afiliados para n8n
   titulo?: string
   descricao?: string | null
   loja?: string | null
   categoria?: string | null
-  preco_original?: string | null
-  preco_promocional?: string
-  preco?: string
+  preco_original?: string | number | null
+  preco_promocional?: string | number
+  preco?: string | number
   desconto?: string | null
   cupom?: string | null
   link?: string
   url?: string
   imagem?: string | null
+  image?: string | null
+  img?: string | null
+  thumbnail?: string | null
+  picture?: string | null
+  foto?: string | null
+  photo?: string | null
+  cover_image?: string | null
   destaque?: boolean
 }
 
-function normalizeItem(raw: PromoPayload) {
+async function normalizeItem(raw: PromoPayload) {
   const title = String(raw.title || raw.titulo || '').trim()
-  const price_promo = String(raw.price_promo || raw.preco_promocional || raw.preco || '').trim()
+  const rawPromo = raw.price_promo ?? raw.preco_promocional ?? raw.preco
+  const price_promo = formatarPrecoBRL(rawPromo) || ''
+  const rawOrig = raw.price_original ?? raw.preco_original ?? null
+  const price_original = formatarPrecoBRL(rawOrig)
   const affiliate_url = normalizarUrlPromocao(raw.affiliate_url || raw.link || raw.url)
   if (!title) throw new Error('Campo obrigatório ausente: title (ou titulo)')
   if (!price_promo) throw new Error('Campo obrigatório ausente: price_promo (ou preco_promocional)')
@@ -70,20 +83,33 @@ function normalizeItem(raw: PromoPayload) {
     | 'draft'
     | 'expired'
 
-  const imgUrl = normalizarUrlPromocao(raw.image_url || raw.imagem)
+  const rawImg =
+    raw.image_url ||
+    raw.imagem ||
+    raw.image ||
+    raw.img ||
+    raw.thumbnail ||
+    raw.picture ||
+    raw.foto ||
+    raw.photo ||
+    raw.cover_image
+  let imgUrl = normalizarUrlPromocao(rawImg)
+  if (!imgUrl) {
+    imgUrl = await extrairImagemDoLink(affiliate_url)
+  }
+
+  const rawDiscount = raw.discount_label ?? raw.desconto ?? null
+  const discount_label =
+    (rawDiscount ? String(rawDiscount).trim() : null) || calcularDescontoAuto(price_original, price_promo)
 
   return {
     title,
     description: (raw.description ?? raw.descricao ?? null) ? String(raw.description ?? raw.descricao).trim() : null,
     store: String(raw.store || raw.loja || 'Loja Parceira').trim(),
     category: String(raw.category || raw.categoria || 'Geral').trim(),
-    price_original: (raw.price_original ?? raw.preco_original ?? null)
-      ? String(raw.price_original ?? raw.preco_original).trim()
-      : null,
+    price_original,
     price_promo,
-    discount_label: (raw.discount_label ?? raw.desconto ?? null)
-      ? String(raw.discount_label ?? raw.desconto).trim()
-      : null,
+    discount_label,
     coupon: (raw.coupon ?? raw.cupom ?? null) ? String(raw.coupon ?? raw.cupom).trim() : null,
     affiliate_url,
     image_url: imgUrl,
@@ -144,9 +170,9 @@ export async function POST(req: NextRequest) {
   const rpcToken = getRpcToken()
   const saved: Promocao[] = []
   for (const raw of rawList) {
-    let row: ReturnType<typeof normalizeItem>
+    let row: Awaited<ReturnType<typeof normalizeItem>>
     try {
-      row = normalizeItem(raw)
+      row = await normalizeItem(raw)
     } catch (e) {
       return NextResponse.json({ error: (e as Error).message }, { status: 400 })
     }

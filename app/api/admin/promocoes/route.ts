@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { supabaseAdmin } from '@/lib/supabase-admin'
-import { normalizarUrlPromocao } from '@/lib/promocoes'
+import { calcularDescontoAuto, extrairImagemDoLink, formatarPrecoBRL, normalizarUrlPromocao } from '@/lib/promocoes'
 
 function getRpcToken(): string {
   return process.env.N8N_PROMOCOES_SECRET || ''
@@ -41,9 +41,11 @@ function toRow(b: Body) {
   if (b.description !== undefined) row.description = b.description?.trim() || null
   if (b.store !== undefined) row.store = b.store.trim() || 'Loja Parceira'
   if (b.category !== undefined) row.category = b.category.trim() || 'Geral'
-  if (b.price_original !== undefined) row.price_original = b.price_original?.trim() || null
-  if (b.price_promo !== undefined) row.price_promo = b.price_promo.trim()
-  if (b.discount_label !== undefined) row.discount_label = b.discount_label?.trim() || null
+  if (b.price_original !== undefined) row.price_original = formatarPrecoBRL(b.price_original)
+  if (b.price_promo !== undefined) row.price_promo = formatarPrecoBRL(b.price_promo) || b.price_promo.trim()
+  if (b.discount_label !== undefined) {
+    row.discount_label = b.discount_label?.trim() || calcularDescontoAuto(b.price_original, b.price_promo)
+  }
   if (b.coupon !== undefined) row.coupon = b.coupon?.trim() || null
   if (b.affiliate_url !== undefined) {
     const u = normalizarUrlPromocao(b.affiliate_url)
@@ -68,6 +70,9 @@ export async function POST(req: NextRequest) {
     row = toRow({ store: 'Loja Parceira', category: 'Periféricos', status: 'published', featured: false, ...b })
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 })
+  }
+  if (!row.image_url && typeof row.affiliate_url === 'string') {
+    row.image_url = await extrairImagemDoLink(row.affiliate_url)
   }
   row.source = 'manual'
   const { data, error } = await supabaseAdmin.rpc('promocoes_admin_upsert', {

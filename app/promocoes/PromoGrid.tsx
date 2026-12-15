@@ -63,7 +63,7 @@ export default function PromoGrid({ promocoes }: { promocoes: Promocao[] }) {
           <article className={`card promo-card${p.featured ? ' hot' : ''}`} key={p.id}>
             <div className="promo-im">
               {p.image_url ? (
-                <img src={p.image_url} alt={p.title} loading="lazy" />
+                <img src={p.image_url} alt={p.title} loading="lazy" referrerPolicy="no-referrer" />
               ) : (
                 <div className="promo-ph">FSKATE GAMES</div>
               )}

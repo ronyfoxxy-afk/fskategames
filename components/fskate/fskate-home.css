@@ -283,8 +283,9 @@
 .fsk .promo-card{display:flex;flex-direction:column;overflow:hidden;transition:transform .2s,border-color .2s}
 .fsk .promo-card:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.22)}
 .fsk .promo-card.hot{border-color:rgba(209,38,46,.45)}
-.fsk .promo-im{position:relative;aspect-ratio:16/10;background:var(--bg2);overflow:hidden;display:grid;place-items:center}
-.fsk .promo-im img{width:100%;height:100%;object-fit:cover;display:block}
+.fsk .promo-im{position:relative;aspect-ratio:16/10;background:#fff;overflow:hidden;display:grid;place-items:center;padding:12px}
+.fsk .promo-im img{width:100%;height:100%;object-fit:contain;display:block}
+.fsk .promo-im:has(.promo-ph){background:var(--bg2);padding:0}
 .fsk .promo-ph{font:28px/1 var(--disp);letter-spacing:2px;color:var(--mut)}
 .fsk .promo-badges{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap}
 .fsk .promo-body{padding:20px;display:flex;flex-direction:column;gap:10px;flex:1}
