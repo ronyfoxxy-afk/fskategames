@@ -1,5 +1,5 @@
 // Webhook / API REST de Promoções Gamer para automação no n8n.
-// Autenticação: header `x-automation-secret: <ADMIN_SECRET>` (ou `Authorization: Bearer <ADMIN_SECRET>`).
+// Autenticação: header `x-automation-secret: <N8N_PROMOCOES_SECRET>` (ou `Authorization: Bearer <token>`).
 import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { supabaseAdmin } from '@/lib/supabase-admin'
@@ -8,15 +8,20 @@ import {
   normalizarUrlPromocao,
   SITE_PROMOCOES_URL,
   WHATSAPP_PROMOCOES_URL,
+  type Promocao,
 } from '@/lib/promocoes'
 
+function getRpcToken(): string {
+  return process.env.N8N_PROMOCOES_SECRET || ''
+}
+
 function authorized(req: NextRequest): boolean {
-  const secret = process.env.ADMIN_SECRET
-  if (!secret) return false
-  const headerSecret = req.headers.get('x-automation-secret')
-  if (headerSecret && headerSecret === secret) return true
+  const validSecrets = [process.env.N8N_PROMOCOES_SECRET, process.env.ADMIN_SECRET].filter(Boolean) as string[]
+  if (validSecrets.length === 0) return false
+  const headerSecret = (req.headers.get('x-automation-secret') || '').trim()
+  if (headerSecret && validSecrets.includes(headerSecret)) return true
   const auth = req.headers.get('authorization') || ''
-  if (auth.startsWith('Bearer ') && auth.slice(7).trim() === secret) return true
+  if (auth.startsWith('Bearer ') && validSecrets.includes(auth.slice(7).trim())) return true
   return false
 }
 
@@ -35,7 +40,7 @@ type PromoPayload = {
   status?: 'published' | 'draft' | 'expired'
   expires_at?: string | null
   external_id?: string | null
-  // Aliases amigáveis para fluxos n8n
+  // Aliases amigáveis em PT-BR para fluxos n8n
   titulo?: string
   descricao?: string | null
   loja?: string | null
@@ -87,35 +92,29 @@ function normalizeItem(raw: PromoPayload) {
     expires_at: raw.expires_at || null,
     source: 'n8n' as const,
     external_id: raw.external_id ? String(raw.external_id).trim() : null,
-    updated_at: new Date().toISOString(),
   }
 }
 
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const status = req.nextUrl.searchParams.get('status')
-  const limit = Math.min(200, Math.max(1, Number(req.nextUrl.searchParams.get('limit') || 50)))
+  const statusParam = req.nextUrl.searchParams.get('status')
+  const p_status = statusParam && ['published', 'draft', 'expired'].includes(statusParam) ? statusParam : null
+  const p_limit = Math.min(200, Math.max(1, Number(req.nextUrl.searchParams.get('limit') || 50)))
 
-  let q = supabaseAdmin
-    .from('promocoes')
-    .select('*')
-    .order('featured', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(limit)
-
-  if (status && ['published', 'draft', 'expired'].includes(status)) {
-    q = q.eq('status', status)
-  }
-
-  const { data, error } = await q
+  const { data, error } = await supabaseAdmin.rpc('promocoes_admin_list', {
+    p_token: getRpcToken(),
+    p_status,
+    p_limit,
+  })
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
+  const rows = (data as Promocao[]) || []
   return NextResponse.json({
     success: true,
-    count: (data || []).length,
+    count: rows.length,
     site_url: SITE_PROMOCOES_URL,
     whatsapp_group_url: WHATSAPP_PROMOCOES_URL,
-    promocoes: data || [],
+    promocoes: rows,
   })
 }
 
@@ -129,18 +128,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'JSON inválido' }, { status: 400 })
   }
 
-  const isBatch = Array.isArray(body) || (typeof body === 'object' && body !== null && Array.isArray((body as { items?: unknown[] }).items))
+  const isBatch =
+    Array.isArray(body) ||
+    (typeof body === 'object' && body !== null && Array.isArray((body as { items?: unknown[] }).items))
   const rawList: PromoPayload[] = Array.isArray(body)
     ? (body as PromoPayload[])
     : isBatch
-      ? ((body as { items: PromoPayload[] }).items)
+      ? (body as { items: PromoPayload[] }).items
       : [body as PromoPayload]
 
   if (rawList.length === 0) {
     return NextResponse.json({ error: 'Nenhuma promoção enviada.' }, { status: 400 })
   }
 
-  const saved = []
+  const rpcToken = getRpcToken()
+  const saved: Promocao[] = []
   for (const raw of rawList) {
     let row: ReturnType<typeof normalizeItem>
     try {
@@ -149,29 +151,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: (e as Error).message }, { status: 400 })
     }
 
-    if (row.external_id) {
-      const { data: existing } = await supabaseAdmin
-        .from('promocoes')
-        .select('id')
-        .eq('external_id', row.external_id)
-        .maybeSingle()
-
-      if (existing) {
-        const { data, error } = await supabaseAdmin
-          .from('promocoes')
-          .update(row)
-          .eq('id', existing.id)
-          .select('*')
-          .single()
-        if (error) return NextResponse.json({ error: error.message }, { status: 400 })
-        saved.push(data)
-        continue
-      }
-    }
-
-    const { data, error } = await supabaseAdmin.from('promocoes').insert(row).select('*').single()
+    const { data, error } = await supabaseAdmin.rpc('promocoes_admin_upsert', {
+      p_token: rpcToken,
+      p_row: row,
+    })
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
-    saved.push(data)
+    if (data) saved.push(data as Promocao)
   }
 
   revalidatePath('/promocoes')
@@ -192,20 +177,30 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const b = (await req.json()) as { id?: string; external_id?: string; status?: 'published' | 'draft' | 'expired'; featured?: boolean; price_promo?: string; coupon?: string | null }
+  const b = (await req.json()) as {
+    id?: string
+    external_id?: string
+    status?: 'published' | 'draft' | 'expired'
+    featured?: boolean
+    price_promo?: string
+    coupon?: string | null
+  }
   if (!b.id && !b.external_id) {
     return NextResponse.json({ error: 'Informe id ou external_id.' }, { status: 400 })
   }
 
-  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
+  const patch: Record<string, unknown> = {}
   if (b.status && ['published', 'draft', 'expired'].includes(b.status)) patch.status = b.status
   if (b.featured !== undefined) patch.featured = Boolean(b.featured)
   if (b.price_promo !== undefined) patch.price_promo = String(b.price_promo).trim()
   if (b.coupon !== undefined) patch.coupon = b.coupon ? String(b.coupon).trim() : null
 
-  let q = supabaseAdmin.from('promocoes').update(patch)
-  q = b.id ? q.eq('id', b.id) : q.eq('external_id', b.external_id!)
-  const { data, error } = await q.select('*').maybeSingle()
+  const { data, error } = await supabaseAdmin.rpc('promocoes_admin_patch', {
+    p_token: getRpcToken(),
+    p_id: b.id || null,
+    p_external_id: b.external_id || null,
+    p_patch: patch,
+  })
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   revalidatePath('/promocoes')
   return NextResponse.json({ success: true, promocao: data })
@@ -220,9 +215,11 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Informe ?id=... ou ?external_id=...' }, { status: 400 })
   }
 
-  let q = supabaseAdmin.from('promocoes').delete()
-  q = id ? q.eq('id', id) : q.eq('external_id', externalId!)
-  const { error } = await q
+  const { error } = await supabaseAdmin.rpc('promocoes_admin_delete', {
+    p_token: getRpcToken(),
+    p_id: id || null,
+    p_external_id: externalId || null,
+  })
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   revalidatePath('/promocoes')
   return NextResponse.json({ success: true })

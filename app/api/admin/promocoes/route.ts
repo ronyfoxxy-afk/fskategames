@@ -1,23 +1,21 @@
 // CRUD de Promoções Gamer do painel admin (protegido pelo proxy em /api/admin/*).
 import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { supabaseAdmin, hasServiceKey } from '@/lib/supabase-admin'
+import { supabaseAdmin } from '@/lib/supabase-admin'
 import { normalizarUrlPromocao } from '@/lib/promocoes'
 
-function fail(error: { message: string } | null, status = 400) {
-  const hint = hasServiceKey ? '' : ' (falta a variável SUPABASE_SERVICE_KEY no Vercel)'
-  return NextResponse.json({ error: (error?.message || 'Erro') + hint }, { status })
+function getRpcToken(): string {
+  return process.env.N8N_PROMOCOES_SECRET || ''
 }
 
 export async function GET() {
-  const { data, error } = await supabaseAdmin
-    .from('promocoes')
-    .select('*')
-    .order('featured', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(200)
-  if (error) return fail(error)
-  return NextResponse.json({ promocoes: data || [], hasServiceKey })
+  const { data, error } = await supabaseAdmin.rpc('promocoes_admin_list', {
+    p_token: getRpcToken(),
+    p_status: null,
+    p_limit: 200,
+  })
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 })
+  return NextResponse.json({ promocoes: data || [] })
 }
 
 type Body = {
@@ -38,7 +36,7 @@ type Body = {
 }
 
 function toRow(b: Body) {
-  const row: Record<string, unknown> = { updated_at: new Date().toISOString() }
+  const row: Record<string, unknown> = {}
   if (b.title !== undefined) row.title = b.title.trim()
   if (b.description !== undefined) row.description = b.description?.trim() || null
   if (b.store !== undefined) row.store = b.store.trim() || 'Loja Parceira'
@@ -72,8 +70,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 })
   }
   row.source = 'manual'
-  const { data, error } = await supabaseAdmin.from('promocoes').insert(row).select('*').single()
-  if (error) return fail(error)
+  const { data, error } = await supabaseAdmin.rpc('promocoes_admin_upsert', {
+    p_token: getRpcToken(),
+    p_row: row,
+  })
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   revalidatePath('/promocoes')
   return NextResponse.json({ promocao: data })
 }
@@ -87,8 +88,13 @@ export async function PATCH(req: NextRequest) {
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 })
   }
-  const { data, error } = await supabaseAdmin.from('promocoes').update(row).eq('id', b.id).select('*').single()
-  if (error) return fail(error)
+  const { data, error } = await supabaseAdmin.rpc('promocoes_admin_patch', {
+    p_token: getRpcToken(),
+    p_id: b.id,
+    p_external_id: null,
+    p_patch: row,
+  })
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   revalidatePath('/promocoes')
   return NextResponse.json({ promocao: data })
 }
@@ -96,8 +102,12 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'ID obrigatório.' }, { status: 400 })
-  const { error } = await supabaseAdmin.from('promocoes').delete().eq('id', id)
-  if (error) return fail(error)
+  const { error } = await supabaseAdmin.rpc('promocoes_admin_delete', {
+    p_token: getRpcToken(),
+    p_id: id,
+    p_external_id: null,
+  })
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   revalidatePath('/promocoes')
   return NextResponse.json({ ok: true })
 }
